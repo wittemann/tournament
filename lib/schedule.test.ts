@@ -142,6 +142,55 @@ describe('gameSides', () => {
       expect(gameSides(games, teams).get(1012)?.scorer?.team).toBe('C');
     });
 
+    describe('from another class (T-Ball role on a Jugend game)', () => {
+      const tball = [
+        team('T1', 'A', 'T-Ball'),
+        team('T2', 'A', 'T-Ball'),
+        team('T3', 'A', 'T-Ball'),
+      ];
+      const tballGroup = (done: boolean) => [
+        g('T1', done ? 5 : null, done ? 1 : null, 'T2', 'T-Ball'),
+        g('T2', 5, 1, 'T3', 'T-Ball'),
+        g('T1', 5, 1, 'T3', 'T-Ball'),
+      ];
+      // T-Ball game 20 "Platz 7/8"; the Jugend game 21 has a number of its own.
+      const platz78 = (hs: number | null = null, as: number | null = null) => ({
+        ...p(20, 'seed:2', 'seed:3', hs, as, 'T-Ball'),
+        label: 'Platz 7/8',
+      });
+      const jugend = (scorer_ref: string) => ({
+        ...p(21, 'seed:1', 'seed:2', null, null, 'Jugend'),
+        scorer_ref,
+        scorer_class: 'T-Ball' as const,
+      });
+      const scorerOf = (games: G[]) =>
+        gameSides(games, [...teams, ...tball]).get(1021)?.scorer;
+
+      it('names the class in the placeholder', () => {
+        expect(
+          scorerOf([...tballGroup(false), platz78(), jugend('group:A:3')]),
+        ).toEqual({ team: null, ref: '3. Gruppe A (T-Ball)' });
+        expect(
+          scorerOf([...tballGroup(false), platz78(), jugend('winner:20')]),
+        ).toEqual({ team: null, ref: 'Sieger Platz 7/8 (T-Ball)' });
+      });
+
+      it('resolves in the scorer class', () => {
+        expect(
+          scorerOf([...tballGroup(true), platz78(), jugend('group:A:3')]),
+        ).toEqual({ team: 'T3', ref: '3. Gruppe A (T-Ball)' });
+        expect(
+          scorerOf([...tballGroup(true), platz78(2, 9), jugend('winner:20')])
+            ?.team,
+        ).toBe('T3');
+      });
+
+      it('keeps the plain placeholder when scorer_class is the game class', () => {
+        const own = { ...jugend('seed:1'), scorer_class: 'Jugend' as const };
+        expect(scorerOf([own])).toEqual({ team: null, ref: 'Seed 1' });
+      });
+    });
+
     it('leaves games without a role without a scorer side', () => {
       const sides = gameSides([...groupStage(), semi()], teams);
       expect(sides.get(1010)).not.toHaveProperty('scorer');

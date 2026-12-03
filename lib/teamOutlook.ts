@@ -34,7 +34,10 @@ export type OutlookGame = RunningCandidate & {
   hometeam: string | null;
   awayteam: string | null;
   scorer: string | null;
-  /** Class of the scoring team; null means the game's own class. */
+  /**
+   * Class of the scoring team, fixed or by role (`scorer_ref`); null means
+   * the game's own class.
+   */
   scorer_class: GameClass | null;
 };
 
@@ -61,7 +64,7 @@ export function playsIn(
 
 /**
  * True when the team is the game's scorer (exact name, see above): the fixed
- * scorer, or the team a scorer role resolved to (a team of the game's class;
+ * scorer, or the team a scorer role resolved to (a team of the scorer's class;
  * an unresolved role matches nobody).
  */
 export function scoresIn(
@@ -71,9 +74,8 @@ export function scoresIn(
 ): boolean {
   if (game.eventname) return false;
   const sel = asSelection(team);
-  return sides?.scorer
-    ? matchesTeam(sel, sides.scorer.team, game.class)
-    : matchesTeam(sel, game.scorer, game.scorer_class ?? game.class);
+  const scorer = sides?.scorer ? sides.scorer.team : game.scorer;
+  return matchesTeam(sel, scorer, game.scorer_class ?? game.class);
 }
 
 function hasAnyScore(game: RunningCandidate): boolean {
@@ -222,14 +224,18 @@ export function formatRecord({ wins, losses, ties }: TeamRecord): string {
 
 /**
  * True when a class of the team still has a placement game with an unresolved
- * side or scorer role (e.g. group A is done, group B is not, so seed refs
- * wait). The team may get a placement game or duty then, so the card must not
- * say "all played" even when it has no game or duty left right now. A class
+ * side, or an unresolved scorer role of that class on any game (e.g. group A
+ * is done, group B is not, so seed refs wait). The team may get a placement
+ * game or duty then, so the card must not say "all played" even when it has
+ * no game or duty left right now. A class
  * where the team already has its final place doesn't count (open semifinals
  * don't concern the team that played for 9th place).
  */
 export function awaitsPlacement(
-  games: (GameLike & { scorer_ref?: string | null })[],
+  games: (GameLike & {
+    scorer_ref?: string | null;
+    scorer_class?: GameClass | null;
+  })[],
   teams: TeamLike[],
   team: TeamRef,
 ): boolean {
@@ -246,7 +252,9 @@ export function awaitsPlacement(
       if (home === null || away === null) return true;
     }
     for (const g of games) {
-      if (g.class !== cls || g.stage !== 'placement' || !g.scorer_ref) continue;
+      // A role belongs to its scorer's class (a T-Ball role on a Jugend game).
+      if ((g.scorer_class ?? g.class) !== cls) continue;
+      if (g.stage !== 'placement' || !g.scorer_ref) continue;
       // A played game has had its scorer, whoever stood in for the role.
       if (!hasResult(g) && resolveRef(g.scorer_ref, ctx) === null) return true;
     }

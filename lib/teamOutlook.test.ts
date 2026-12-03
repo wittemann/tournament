@@ -285,6 +285,93 @@ describe('scorer roles', () => {
   });
 });
 
+describe('a T-Ball scorer role on a Jugend game', () => {
+  const teams = ['T1', 'T2', 'T3', 'J1', 'J2'].map((name) => ({
+    name,
+    class: name[0] === 'T' ? ('T-Ball' as const) : ('Jugend' as const),
+    group_name: 'A',
+  }));
+  type Row = OutlookGame &
+    Omit<GameLike, 'class' | 'hometeam' | 'awayteam'> & {
+      scorer_ref?: string | null;
+    };
+  const row = (
+    id: number,
+    time: string,
+    cls: 'T-Ball' | 'Jugend',
+    overrides: Partial<Row> = {},
+  ): Row => ({
+    ...g(time, null, null, { id, class: cls }),
+    stage: null,
+    number: null,
+    home_ref: null,
+    away_ref: null,
+    label: null,
+    ...overrides,
+  });
+  const group = (
+    id: number,
+    cls: 'T-Ball' | 'Jugend',
+    home: string,
+    away: string,
+  ) =>
+    row(id, '09:00', cls, {
+      stage: 'group',
+      number: id,
+      hometeam: home,
+      awayteam: away,
+      homescore: 5,
+      awayscore: 1,
+    });
+  const games = [
+    group(1, 'T-Ball', 'T1', 'T2'),
+    group(2, 'T-Ball', 'T2', 'T3'),
+    group(3, 'T-Ball', 'T1', 'T3'),
+    group(4, 'Jugend', 'J1', 'J2'),
+    row(5, '12:15', 'Jugend', {
+      stage: 'placement',
+      number: 5,
+      label: 'Finale',
+      home_ref: 'seed:1',
+      away_ref: 'seed:2',
+      scorer_ref: 'group:A:3',
+      scorer_class: 'T-Ball',
+    }),
+    row(6, '13:00', 'T-Ball', { eventname: 'Siegerehrung' }),
+    row(7, '13:00', 'Jugend', { eventname: 'Siegerehrung' }),
+  ];
+  const sides = gameSides(games, teams);
+  const duty = games[4];
+
+  it('makes the resolved team the scorer, in the T-Ball class', () => {
+    expect(sides.get(5)?.scorer?.team).toBe('T3');
+    expect(scoresIn(duty, sides.get(5), { name: 'T3', cls: 'T-Ball' })).toBe(
+      true,
+    );
+    expect(scoresIn(duty, sides.get(5), { name: 'T3', cls: 'Jugend' })).toBe(
+      false,
+    );
+  });
+
+  it('lists the duty with the T-Ball events only', () => {
+    expect(
+      teamSchedule(games, sides, { name: 'T3', cls: 'T-Ball' }).map(
+        (e) => `${e.kind}:${e.game.id}`,
+      ),
+    ).toEqual(['game:2', 'game:3', 'scorer:5', 'event:6']);
+  });
+
+  it('shows the duty on the Mein Team card', () => {
+    const outlook = getTeamOutlook(
+      games,
+      sides,
+      { name: 'T3', cls: 'T-Ball' },
+      '12:00',
+    );
+    expect(outlook.scorerDuty).toBe(duty);
+  });
+});
+
 describe('teamSchedule scorer classes', () => {
   it("a T-Ball team scoring a Schüler game doesn't pull in Schüler events", () => {
     const schuelerEvent = g('19:00', null, null, { eventname: 'Siegerehrung' });
@@ -595,6 +682,20 @@ describe('awaitsPlacement', () => {
     it('is false for everyone once the game was played with the role still open', () => {
       const games = [...played, open, finale(5, 1)];
       expect(awaitsPlacement(games, teams, 'C1')).toBe(false);
+    });
+
+    it('counts a T-Ball role on a Jugend game in the T-Ball class', () => {
+      const jugend = {
+        ...finale(),
+        class: 'Jugend' as const,
+        number: 7,
+        scorer_class: 'T-Ball' as const,
+      };
+      expect(awaitsPlacement([...played, open, jugend], teams, 'C1')).toBe(
+        true,
+      );
+      const done = [...played, group(5, 'C2', 'C3'), jugend];
+      expect(awaitsPlacement(done, teams, 'C1')).toBe(false);
     });
   });
 

@@ -438,16 +438,22 @@ describe('scorer roles', () => {
     expect(errorsOf(s)).toEqual([]);
   });
 
-  it('rejects scorerRef together with scorer or scorerClass', () => {
+  it('rejects scorerRef together with scorer', () =>
     expectError(
       (s) => (s.games[6].scorer = 'Ada'),
-      '"scorerRef" can\'t be combined',
-    );
-    expectError(
-      (s) => (s.games[6].scorerClass = 'T-Ball'),
-      '"scorerRef" can\'t be combined',
-    );
+      '"scorerRef" can\'t be combined with "scorer"',
+    ));
+  it("accepts scorerClass naming the game's own class next to scorerRef", () => {
+    const s = roles((x) => (x.games[6].scorerClass = 'T-Ball'));
+    expect(checkSchedule(s)).toEqual([]);
+    const row = numberGames(s).find((r) => r.label === 'Halbfinale 1');
+    expect([row?.scorer_ref, row?.scorer_class]).toEqual(['seed:5', 'T-Ball']);
   });
+  it('rejects scorerClass without scorer or scorerRef', () =>
+    expectError(
+      (s) => (s.games[0].scorerClass = 'T-Ball'),
+      '"scorerClass" without "scorer" or "scorerRef"',
+    ));
   it('rejects scorerRef on an event', () =>
     expectError(
       (s) => (s.games[10].scorerRef = 'seed:1'),
@@ -576,6 +582,126 @@ describe('scorer roles', () => {
       });
     });
     expect(errorsOf(s)).toEqual([]);
+  });
+
+  describe('a role from another class', () => {
+    // A Jugend final in Halle 3, scored by a T-Ball role (seed: style like
+    // the T-Ball placement games). T-Ball at 11:30: Finale (winner:HF 1 v
+    // winner:HF 2, role loser:Platz 3).
+    const jugend = (
+      time: string,
+      scorerRef: string,
+      edit: (s: ScheduleInput) => void = () => {},
+    ) =>
+      roles((s) => {
+        s.teams['Jugend'] = { A: ['J1', 'J2'], B: ['J3', 'J4'] };
+        s.games.push(
+          {
+            class: 'Jugend',
+            time: '09:00',
+            hall: 'Halle 3',
+            home: 'J1',
+            away: 'J2',
+          },
+          {
+            class: 'Jugend',
+            time: '09:30',
+            hall: 'Halle 3',
+            home: 'J3',
+            away: 'J4',
+          },
+          {
+            ...entry(time, 'Halle 3', 'Finale', 'group:A:1', 'group:B:1'),
+            class: 'Jugend',
+            scorerRef,
+            scorerClass: 'T-Ball',
+          },
+        );
+        edit(s);
+      });
+    const errorsFor = (...args: Parameters<typeof jugend>) =>
+      errorsOf(jugend(...args)).join('\n');
+
+    it('is accepted and resolves its label in the scorer class', () => {
+      const s = jugend('11:30', 'winner:Platz 3');
+      expect(checkSchedule(s)).toEqual([]);
+      const rows = numberGames(s);
+      const platz3 = rows.find(
+        (r) => r.class === 'T-Ball' && r.label === 'Platz 3',
+      );
+      const final = rows.find(
+        (r) => r.class === 'Jugend' && r.label === 'Finale',
+      );
+      expect([final?.scorer, final?.scorer_class, final?.scorer_ref]).toEqual([
+        null,
+        'T-Ball',
+        `winner:${platz3?.number}`,
+      ]);
+    });
+
+    it('ignores group games of the game class in its slot', () => {
+      const s = jugend('11:30', 'seed:5', (x) =>
+        x.games.push({
+          class: 'Jugend',
+          time: '11:30',
+          hall: 'Halle 2',
+          home: 'J1',
+          away: 'J2',
+        }),
+      );
+      expect(errorsOf(s)).toEqual([]);
+    });
+
+    it('rejects a clash with a game of the scorer class in its slot', () =>
+      expect(errorsFor('11:30', 'winner:Halbfinale 1')).toContain(
+        'scorer role "winner:Halbfinale 1" (T-Ball) can be the team that also ("winner:Halbfinale 1") plays in game 9 ("Finale", T-Ball 11:30 Halle 1',
+      ));
+
+    it('rejects a clash with a fixed scorer of the scorer class', () =>
+      expect(
+        errorsFor('11:30', 'seed:5', (s) =>
+          s.games.push({
+            class: 'Jugend',
+            time: '11:30',
+            hall: 'Halle 2',
+            home: 'J1',
+            away: 'J2',
+            scorer: 'Ada',
+            scorerClass: 'T-Ball',
+          }),
+        ),
+      ).toContain('(T-Ball) can be "Ada", which also keeps score for'));
+
+    it('rejects a slot with group games of the scorer class', () =>
+      expect(errorsFor('10:00', 'seed:5')).toContain(
+        'is in one slot with the group game game 5 (T-Ball 10:00 Halle 1, Ada v Cy); the role could be any T-Ball team.',
+      ));
+
+    it('checks refs in the scorer class', () => {
+      expect(errorsFor('11:30', 'loser:Halbfinale 3')).toContain(
+        'scorer ref "loser:Halbfinale 3" points at no T-Ball placement game labelled "Halbfinale 3"',
+      );
+      expect(errorsFor('11:30', 'seed:7')).toContain(
+        'scorer ref "seed:7" is beyond the 6 T-Ball teams',
+      );
+      expect(errorsFor('11:30', 'group:A:1')).toContain(
+        'T-Ball: placement games mix seed: and group: refs',
+      );
+    });
+
+    it('rejects a feeder of the scorer class that is not played earlier', () =>
+      expect(errorsFor('11:00', 'winner:Platz 3')).toContain(
+        'which is not played earlier',
+      ));
+
+    it('rejects an unknown scorer class', () =>
+      expect(
+        errorsFor(
+          '11:30',
+          'seed:5',
+          (s) => (s.games[13].scorerClass = 'Senioren'),
+        ),
+      ).toContain('unknown scorer class "Senioren"'));
   });
 
   describe('a clash in only one result combination', () => {

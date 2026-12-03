@@ -31,9 +31,9 @@ export interface ScheduleEntry {
   home?: string;
   away?: string;
   scorer?: string;
-  /** Defaults to the game's class. */
+  /** Class of `scorer`, or the class `scorerRef` resolves in. Defaults to the game's class. */
   scorerClass?: string;
-  /** Scorer by role on a placement game: a ref like `home`, of the game's class. */
+  /** Scorer by role on a placement game: a ref like `home`, of `scorerClass`. */
   scorerRef?: string;
 }
 
@@ -118,6 +118,9 @@ const kindOf = (e: ScheduleEntry): Kind =>
       : 'group';
 
 const teamKey = (cls: string, name: string) => `${cls}|${name}`;
+
+/** The class a scorer (fixed or role) belongs to. */
+const scorerClassOf = (r: Row) => r.entry.scorerClass ?? r.cls;
 
 function describe(r: Row): string {
   const e = r.entry;
@@ -239,12 +242,12 @@ function checkShape(input: unknown): Finding[] {
           );
       }
       if (e.scorerRef !== undefined) {
-        if (e.scorer !== undefined || e.scorerClass !== undefined)
+        if (e.scorer !== undefined)
           err(
-            `${at}: "scorerRef" can't be combined with "scorer" or "scorerClass" (a role always means a team of the game's class).`,
+            `${at}: "scorerRef" can't be combined with "scorer" (a game has a fixed scorer or a role, not both).`,
           );
       } else if (e.scorerClass !== undefined && e.scorer === undefined)
-        err(`${at}: "scorerClass" without "scorer".`);
+        err(`${at}: "scorerClass" without "scorer" or "scorerRef".`);
     });
   return out;
 }
@@ -325,8 +328,9 @@ export function numberGames(input: ScheduleInput): NumberedGame[] {
       home_ref: placement ? rewrite(e.home, r.cls) : null,
       away_ref: placement ? rewrite(e.away, r.cls) : null,
       scorer: e.scorer ?? null,
-      scorer_class: e.scorer ? (e.scorerClass ?? r.cls) : null,
-      scorer_ref: placement ? rewrite(e.scorerRef, r.cls) : null,
+      // A role keeps NULL for "the game's class" unless the file names one.
+      scorer_class: e.scorer ? scorerClassOf(r) : (e.scorerClass ?? null),
+      scorer_ref: placement ? rewrite(e.scorerRef, scorerClassOf(r)) : null,
       eventname: null,
     };
   });
@@ -416,8 +420,13 @@ export function checkSchedule(raw: unknown): Finding[] {
       continue;
     }
 
+    if (e.scorerClass !== undefined && !known.includes(e.scorerClass))
+      error(
+        `${describe(r)}: unknown scorer class "${e.scorerClass}" (${classNote}).`,
+        e.scorerClass,
+      );
     if (e.scorer !== undefined) {
-      const sc = e.scorerClass ?? r.cls;
+      const sc = scorerClassOf(r);
       if (!teamExists(sc, e.scorer))
         error(
           `${describe(r)}: scorer "${e.scorer}" is not a ${sc} team.`,
@@ -474,30 +483,36 @@ export function checkSchedule(raw: unknown): Finding[] {
 
   for (const r of placement) {
     const e = r.entry;
-    const leaf = leafStyles.get(r.cls) ?? new Set<string>();
-    leafStyles.set(r.cls, leaf);
-    const refs = [
-      ['home', e.home as string],
-      ['away', e.away as string],
+    // Each ref resolves in its class: home/away in the game's, a scorer role
+    // in the scorer's (a T-Ball role can score a Jugend game).
+    const refs: [string, string, string][] = [
+      ['home', e.home as string, r.cls],
+      ['away', e.away as string, r.cls],
     ];
-    if (e.scorerRef !== undefined) refs.push(['scorer', e.scorerRef]);
-    for (const [side, ref] of refs) {
+    if (e.scorerRef !== undefined) {
+      const sc = scorerClassOf(r);
+      // An unknown scorer class is reported above; its refs can't be checked.
+      if (known.includes(sc)) refs.push(['scorer', e.scorerRef, sc]);
+    }
+    // `cls` is the class the ref resolves in (the scorer's class for a role),
+    // so a broken role marks that class bad and skips its clash check.
+    for (const [side, ref, cls] of refs) {
       const feeder = FEEDER.exec(ref);
       if (feeder) {
-        const key = `${r.cls}|${feeder[2]}`;
+        const key = `${cls}|${feeder[2]}`;
         const targets = byLabel.get(key) ?? [];
         if (targets.length === 0) {
           error(
-            `${describe(r)}: ${side} ref "${ref}" points at no ${r.cls} placement game labelled "${feeder[2]}".`,
-            r.cls,
+            `${describe(r)}: ${side} ref "${ref}" points at no ${cls} placement game labelled "${feeder[2]}".`,
+            cls,
           );
           continue;
         }
         referenced.add(key);
         if (targets.length > 1) {
           error(
-            `${describe(r)}: ${side} ref "${ref}" is ambiguous: ${targets.length} ${r.cls} games are labelled "${feeder[2]}" (${targets.map((t) => t.line).join(', ')}). Give each a unique label.`,
-            r.cls,
+            `${describe(r)}: ${side} ref "${ref}" is ambiguous: ${targets.length} ${cls} games are labelled "${feeder[2]}" (${targets.map((t) => t.line).join(', ')}). Give each a unique label.`,
+            cls,
           );
           continue;
         }
@@ -505,7 +520,7 @@ export function checkSchedule(raw: unknown): Finding[] {
         if (t === r || t.entry.time >= e.time)
           error(
             `${describe(r)}: ${side} ref "${ref}" points at ${describe(t)}, which is not played earlier.`,
-            r.cls,
+            cls,
           );
         continue;
       }
@@ -513,29 +528,31 @@ export function checkSchedule(raw: unknown): Finding[] {
       if (!p || p.kind === 'winner' || p.kind === 'loser') {
         error(
           `${describe(r)}: ${side} ref "${ref}" is not valid; use seed:<n>, group:<G>:<n>, winner:<label> or loser:<label>.`,
-          r.cls,
+          cls,
         );
         continue;
       }
+      const leaf = leafStyles.get(cls) ?? new Set<string>();
+      leafStyles.set(cls, leaf);
       leaf.add(p.kind);
       if (p.kind === 'seed') {
-        const total = teamCount.get(r.cls) ?? 0;
+        const total = teamCount.get(cls) ?? 0;
         if (p.n > total)
           error(
-            `${describe(r)}: ${side} ref "${ref}" is beyond the ${total} ${r.cls} teams.`,
-            r.cls,
+            `${describe(r)}: ${side} ref "${ref}" is beyond the ${total} ${cls} teams.`,
+            cls,
           );
       } else if (p.kind === 'group') {
-        const size = groupSize.get(`${r.cls}|${p.group}`);
+        const size = groupSize.get(`${cls}|${p.group}`);
         if (size === undefined)
           error(
-            `${describe(r)}: ${side} ref "${ref}" names group ${p.group}, which has no ${r.cls} teams.`,
-            r.cls,
+            `${describe(r)}: ${side} ref "${ref}" names group ${p.group}, which has no ${cls} teams.`,
+            cls,
           );
         else if (p.n > size)
           error(
             `${describe(r)}: ${side} ref "${ref}" is beyond group ${p.group} (${size} teams).`,
-            r.cls,
+            cls,
           );
       }
     }
@@ -564,8 +581,12 @@ export function checkSchedule(raw: unknown): Finding[] {
     );
   }
 
-  // Scorer roles, per class whose refs are sound (the paths rely on that).
-  for (const cls of new Set(placement.map((r) => r.cls)))
+  // Scorer roles, per class of the role's team whose refs are sound (the
+  // paths rely on that).
+  const roleClasses = placement
+    .filter((r) => r.entry.scorerRef !== undefined)
+    .map(scorerClassOf);
+  for (const cls of new Set(roleClasses))
     if (!badClasses.has(cls))
       for (const message of roleScorerClashes(cls, rows, byLabel, groupOf))
         error(message, cls);
@@ -766,6 +787,10 @@ const whenResults = (results: RefPath['results']) =>
  * A place stands for one team, and distinct places for distinct teams. A fixed
  * scorer can be any seed, or any place of its own group. Group games in the
  * slot are an error outright: the role could be any team of the class.
+ *
+ * A role belongs to the class it resolves in (scorerClass), not to the game it
+ * scores: a T-Ball role on a Jugend game is checked against the T-Ball games
+ * and scorers of its slot.
  */
 function roleScorerClashes(
   cls: string,
@@ -781,19 +806,16 @@ function roleScorerClashes(
     return p?.kind !== 'group' || groupOf.get(teamKey(cls, team)) === p.group;
   };
 
-  const times = new Set(
-    rows
-      .filter((r) => r.cls === cls && r.entry.scorerRef !== undefined)
-      .map((r) => r.entry.time),
-  );
+  const isRole = (r: Row) =>
+    r.entry.scorerRef !== undefined && scorerClassOf(r) === cls;
+  const times = new Set(rows.filter(isRole).map((r) => r.entry.time));
   for (const time of times) {
     const slot = rows.filter((r) => r.entry.time === time);
     const own = slot.filter((r) => r.cls === cls && r.kind === 'placement');
-    const roles = own.filter((r) => r.entry.scorerRef !== undefined);
+    const roles = slot.filter(isRole);
     const groupGame = slot.find((r) => r.cls === cls && r.kind === 'group');
     const fixed = slot.filter(
-      (r) =>
-        r.entry.scorer !== undefined && (r.entry.scorerClass ?? r.cls) === cls,
+      (r) => r.entry.scorer !== undefined && scorerClassOf(r) === cls,
     );
     const players = own.flatMap((r) =>
       (['home', 'away'] as const).map((side) => ({
@@ -804,7 +826,8 @@ function roleScorerClashes(
 
     roles.forEach((r, i) => {
       const role = r.entry.scorerRef!;
-      const head = `${describe(r)}: scorer role "${role}"`;
+      const of = r.cls === cls ? '' : ` (${cls})`;
+      const head = `${describe(r)}: scorer role "${role}"${of}`;
       if (groupGame)
         out.push(
           `${head} is in one slot with the group game ${describe(groupGame)}; the role could be any ${cls} team.`,

@@ -97,6 +97,23 @@ describe('scheduleToSql', () => {
     );
   });
 
+  it('writes the class of a scorer role from another class', () => {
+    const withRole = structuredClone(input);
+    withRole.games.push({
+      class: 'Schüler',
+      time: '10:00',
+      hall: 'Foyer',
+      label: 'Finale',
+      home: 'seed:1',
+      away: 'seed:2',
+      scorerRef: 'loser:Halbfinale',
+      scorerClass: 'T-Ball',
+    });
+    expect(scheduleToSql(withRole)).toContain(
+      "  (4, 'placement', 'Finale', null, null, 'seed:1', 'seed:2', null, 'T-Ball', 'loser:2', 'Schüler', '10:00:00', 'Foyer', null),",
+    );
+  });
+
   it('upserts the event date inside the transaction when the file has one', () => {
     expect(sql).not.toContain('public.event');
     const out = scheduleToSql({ ...input, date: '2026-12-12' });

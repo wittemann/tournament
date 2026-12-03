@@ -72,23 +72,37 @@ export interface GameSides {
   away: Side;
   /**
    * Only on a game that names its scorer by role (`scorer_ref`), which means
-   * a team of the game's own class. A fixed `scorer` stays on the game.
+   * a team of `scorer_class`, or of the game's own class when that is null. A
+   * role of another class names it in its placeholder ("3. Gruppe A
+   * (T-Ball)"). A fixed `scorer` stays on the game.
    */
   scorer?: Side;
 }
 
-type ScheduleGame = GameLike & { id: number; scorer_ref?: string | null };
+type ScheduleGame = GameLike & {
+  id: number;
+  scorer_ref?: string | null;
+  scorer_class?: GameClass | null;
+};
 
 /**
  * Both sides of every game, keyed by game id. Placement games are resolved
- * per class through the standings context, like a scorer role; other games
- * keep their stored team names.
+ * per class through the standings context, like a scorer role (in the
+ * scorer's class); other games keep their stored team names.
  */
 export function gameSides(
   games: ScheduleGame[],
   teams: TeamLike[],
 ): Map<number, GameSides> {
   const contexts = new Map<GameClass, ReturnType<typeof standingsContext>>();
+  const contextOf = (cls: GameClass) => {
+    let ctx = contexts.get(cls);
+    if (!ctx) {
+      ctx = standingsContext(games, teams, cls);
+      contexts.set(cls, ctx);
+    }
+    return ctx;
+  };
   const result = new Map<number, GameSides>();
   for (const game of games) {
     if (game.stage !== 'placement') {
@@ -98,11 +112,7 @@ export function gameSides(
       });
       continue;
     }
-    let ctx = contexts.get(game.class);
-    if (!ctx) {
-      ctx = standingsContext(games, teams, game.class);
-      contexts.set(game.class, ctx);
-    }
+    const ctx = contextOf(game.class);
     const { home, away } = resolveGame(game, ctx);
     const labelOf = (n: number) => ctx.byNumber.get(n)?.label;
     result.set(game.id, {
@@ -115,14 +125,31 @@ export function gameSides(
         ref: game.away_ref ? refLabel(game.away_ref, labelOf) : null,
       },
       ...(game.scorer_ref && {
-        scorer: {
-          team: resolveRef(game.scorer_ref, ctx),
-          ref: refLabel(game.scorer_ref, labelOf),
-        },
+        scorer: scorerSide(
+          game.scorer_ref,
+          game.scorer_class ?? game.class,
+          game.class,
+          contextOf,
+        ),
       }),
     });
   }
   return result;
+}
+
+/** A scorer role resolved in its class; the placeholder names a foreign class. */
+function scorerSide(
+  ref: string,
+  cls: GameClass,
+  gameClass: GameClass,
+  contextOf: (cls: GameClass) => ReturnType<typeof standingsContext>,
+): Side {
+  const ctx = contextOf(cls);
+  const label = refLabel(ref, (n) => ctx.byNumber.get(n)?.label);
+  return {
+    team: resolveRef(ref, ctx),
+    ref: cls === gameClass ? label : `${label} (${cls})`,
+  };
 }
 
 type PlayingGame = Pick<GameLike, 'class' | 'hometeam' | 'awayteam'> & {
