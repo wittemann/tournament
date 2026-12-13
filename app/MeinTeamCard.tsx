@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import HomeTag from './HomeTag';
 import { Game } from './types';
 import { SOON_WINDOW_MINUTES, isRunning, toMinutes } from '@/lib/gameStatus';
 import type { GameSides } from '@/lib/schedule';
@@ -44,6 +45,12 @@ function sidesOf(game: Game, sides: GameSides | undefined) {
 function opponent(game: Game, sides: GameSides | undefined, team: string) {
   const { home, away } = sidesOf(game, sides);
   return sideLabel(home.team === team ? away : home);
+}
+
+/** "als Heimteam gegen" / "als Gast gegen": the side the team plays on. */
+function versus(game: Game, sides: GameSides | undefined, team: string) {
+  const isHome = sidesOf(game, sides).home.team === team;
+  return `als ${isHome ? 'Heimteam' : 'Gast'} gegen`;
 }
 
 const SMALL_LABEL = 'text-[13px] font-bold tracking-[0.8px] uppercase';
@@ -203,7 +210,7 @@ export default function MeinTeamCard({
             </div>
           </div>
           <div className="text-[15px]">
-            {sideLabel(duty.away)} – {sideLabel(duty.home)}
+            {sideLabel(duty.away)} – {sideLabel(duty.home)} <HomeTag />
           </div>
         </div>
         {game && (
@@ -216,8 +223,10 @@ export default function MeinTeamCard({
               <div className="font-display text-xl leading-none font-semibold">
                 {game.location}
               </div>
-              <div className="ml-1 text-base">
-                <span className="opacity-75">gegen</span>{' '}
+              <div className="text-base">
+                <span className="opacity-75">
+                  {versus(game, sides.get(game.id), team)}
+                </span>{' '}
                 <strong className="font-bold">
                   {opponent(game, sides.get(game.id), team)}
                 </strong>
@@ -263,7 +272,10 @@ export default function MeinTeamCard({
             </div>
           </div>
           <div className="text-lg font-medium">
-            {team} <span className="opacity-75">gegen</span>{' '}
+            {team}{' '}
+            <span className="opacity-75">
+              {versus(game, sides.get(game.id), team)}
+            </span>{' '}
             <strong className="font-bold">
               {opponent(game, sides.get(game.id), team)}
             </strong>
@@ -274,7 +286,8 @@ export default function MeinTeamCard({
         <div className="flex flex-wrap gap-x-1.5 bg-white/12 px-[18px] py-3 text-[15px]">
           <span className="opacity-90">Danach:</span>
           <span className="font-semibold">
-            {next.time.slice(0, 5)} · {next.location} gegen{' '}
+            {next.time.slice(0, 5)} · {next.location}{' '}
+            {versus(next, sides.get(next.id), team)}{' '}
             {opponent(next, sides.get(next.id), team)}
           </span>
         </div>

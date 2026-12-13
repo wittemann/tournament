@@ -1,3 +1,4 @@
+import HomeTag from './HomeTag';
 import { Game } from './types';
 import type { GameSides } from '@/lib/schedule';
 
@@ -34,7 +35,7 @@ export default function ScorerCard({
         <div
           className={`text-[15px] ${done ? 'text-muted' : 'text-base-content'}`}
         >
-          {away} – {home}
+          {away} – {home} <HomeTag />
         </div>
       </div>
     </article>

@@ -1,4 +1,5 @@
 import ClassTag from './ClassTag';
+import HomeTag from './HomeTag';
 import { Game } from './types';
 import { gameState } from '@/lib/gameStatus';
 import type { GameSides, Side } from '@/lib/schedule';
@@ -22,11 +23,13 @@ function SideRow({
   score,
   played,
   winner,
+  home = false,
 }: {
   side: Side | undefined;
   score: number | null;
   played: boolean;
   winner: boolean;
+  home?: boolean;
 }) {
   const unresolved = !side?.team;
   const tone = winner
@@ -47,6 +50,12 @@ function SideRow({
             <span className="ml-1 text-xs font-normal text-muted">
               {side.ref}
             </span>
+          </>
+        )}
+        {home && (
+          <>
+            {' '}
+            <HomeTag />
           </>
         )}
       </span>
@@ -161,6 +170,7 @@ export default function GameCard({
           score={game.homescore}
           played={played}
           winner={winner === 'home'}
+          home
         />
       </div>
     </article>
