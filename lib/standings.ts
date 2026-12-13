@@ -405,6 +405,7 @@ function resolveGameIn(
 // --- Final ranking -----------------------------------------------------------
 
 export interface PlacementEntry {
+  /** Teams level to the end share the better place; the next one is skipped (5, 5, 7). */
   place: number;
   /** null until the deciding game (or every game of the round robin) has a result. */
   team: string | null;
@@ -414,7 +415,7 @@ export interface PlacementEntry {
    * (the group stage is running).
    */
   candidates: string[];
-  /** Unresolved tie in a round robin (see TableRow.tiedWithNext). */
+  /** Shares its place with the next entry (a tied game or round robin). */
   tiedWithNext: boolean;
 }
 
@@ -522,7 +523,7 @@ function unitCandidates(
  * games (no winner:/loser: ref points at them) decide places; terminal games
  * that share a ref form a mini round robin, ranked like a group table.
  * Units are ordered by their best slot (final before 3rd-place game before
- * 5/6, …) and take consecutive places: 2 per game, one per team in a round
+ * 5/6, …) and take consecutive places (shared when level): 2 per game, one per team in a round
  * robin. Nothing about team counts is hard-coded. Places that no game
  * decides (e.g. 3/4 when there is no 3rd-place game) are absent from the
  * result, so places can have gaps. A single team without any game (odd team
@@ -593,9 +594,13 @@ export function placementRanking(ctx: StandingsContext): PlacementEntry[] {
       const { home, away } = resolveGame(g, ctx);
       return { ...g, hometeam: home, awayteam: away };
     });
+    let place = start;
+    let tied = false;
     for (const row of rankTeams(teams as string[], resolved)) {
+      if (!tied) place = start + row.place - 1;
+      tied = row.tiedWithNext;
       result.push({
-        place: start + row.place - 1,
+        place,
         team: row.team,
         candidates: [],
         tiedWithNext: row.tiedWithNext,

@@ -416,15 +416,15 @@ describe('placementRanking', () => {
       p(407, 'seed:7', 'seed:5', 2, 1, 'Runde 5–7'),
     ];
     const ranking = placementRanking(standingsContext(games, many, CLS));
-    // Round robin B2, C2, A3: circular, all 1-1 diff 0, runs 3 each → name fallback.
+    // Round robin B2, C2, A3: circular, all 1-1 diff 0, runs 3 each → shared place, by name.
     expect(ranking.map((r) => [r.place, r.team])).toEqual([
       [1, 'B1'],
       [2, 'A2'],
       [3, 'A1'],
       [4, 'C1'],
       [5, 'A3'],
-      [6, 'B2'],
-      [7, 'C2'],
+      [5, 'B2'],
+      [5, 'C2'],
     ]);
     expect(ranking.slice(4).map((r) => r.tiedWithNext)).toEqual([
       true,
@@ -443,6 +443,21 @@ describe('placementRanking', () => {
     expect(ranking.map((r) => [r.place, r.team])).toEqual([
       [1, null],
       [2, null],
+      [3, 'A2'],
+      [4, 'C1'],
+    ]);
+  });
+
+  it('a tied placement game: both share the better place, the next is skipped', () => {
+    const games = [
+      ...groups,
+      p(601, 'seed:1', 'seed:2', 3, 3, 'Platz 1/2'),
+      p(602, 'seed:3', 'seed:4', 0, 1, 'Platz 3/4'),
+    ];
+    const ranking = placementRanking(standingsContext(games, many, CLS));
+    expect(ranking.map((r) => [r.place, r.team])).toEqual([
+      [1, 'A1'],
+      [1, 'B1'],
       [3, 'A2'],
       [4, 'C1'],
     ]);

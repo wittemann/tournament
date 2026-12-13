@@ -80,7 +80,7 @@ Class colours differ in lightness as well as hue, so they stay distinguishable f
 Decided in the build ([review-later](../review-later.md)), drawn in `Zustaende.dc.html` since 2026-10-12:
 
 - **Tabelle:** until a group game of the class has a result it shows "Noch keine Ergebnisse. Die Tabelle füllt sich mit dem ersten Spiel."; a group without a played game shows "–" instead of the place.
-- **Finalrunde:** "Die Finalrunde beginnt um HH:MM." (earliest placement game) until the first placement result; it stays after that time until a result is entered. The Endstand fills place by place: a team once its place is certain, else the teams that can still take it in muted text ("Nagold oder Karlsruhe", at most four, otherwise "–"). It moves above the bracket once the final is played.
+- **Finalrunde:** "Die Finalrunde beginnt um HH:MM." (earliest placement game) until the first placement result; it stays after that time until a result is entered. The Endstand fills place by place: a team once its place is certain, else the teams that can still take it in muted text ("Nagold oder Karlsruhe", at most four, otherwise "–"). Teams level to the end share a place (5, 5, 7). It moves above the bracket once the final is played.
 - **Spielplan:** a "Turnier beendet" card with a link to the Endstand once every non-event game has a result (also when filtered).
 
 ## Loading, empty and connection states

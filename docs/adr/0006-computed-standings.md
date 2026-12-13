@@ -87,3 +87,4 @@ The table shows wins, losses, ties and run difference.
 - **Seed ties** (same group place, win rate and difference) go by group letter.
 - `group:G:n` resolves as soon as that group is complete; `seed:n` waits until every group with games is complete.
 - Places that no game decides (e.g. no 3rd-place game) are left out of the overall ranking.
+- Teams still level after a tied placement game or round robin share the better place in the overall ranking, and the next place is skipped (5, 5, 7; added 2026-12-13).

@@ -412,7 +412,7 @@ function Endstand({
         const mine = team !== null && team === selectedTeam;
         return (
           <li
-            key={entry.place}
+            key={i}
             className={`flex items-center gap-3 px-4 py-2.5 ${i > 0 ? 'border-t border-line' : ''} ${mine ? `${MINE_BG} ${MINE_STRIP}` : ''}`}
           >
             <span className="w-7 shrink-0 font-display text-lg font-bold">
