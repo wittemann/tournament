@@ -34,7 +34,7 @@ export default function ScorerCard({
         <div
           className={`text-[15px] ${done ? 'text-muted' : 'text-base-content'}`}
         >
-          {home} – {away}
+          {away} – {home}
         </div>
       </div>
     </article>

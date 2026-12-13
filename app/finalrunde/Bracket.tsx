@@ -12,7 +12,8 @@ import type { PlacementEntry } from '@/lib/standings';
 // game, the other placement games as a list and the Endstand. With
 // quarterfinals (FinalrundeVF.dc.html) each column stacks its two
 // quarterfinals above its semifinal, and the quarterfinal losers' games get
-// their own "Platz 5–8" block.
+// their own "Platz 5–8" block. The home team is always the lower row, or the
+// second name on one line.
 
 type SidesOf = (game: Game) => GameSides | undefined;
 
@@ -90,16 +91,16 @@ function SemiCard({
   const running = state.phase === 'running';
   const rows = [
     {
-      side: sides?.home,
-      ref: game.home_ref,
-      score: game.homescore,
-      won: state.winner === 'home',
-    },
-    {
       side: sides?.away,
       ref: game.away_ref,
       score: game.awayscore,
       won: state.winner === 'away',
+    },
+    {
+      side: sides?.home,
+      ref: game.home_ref,
+      score: game.homescore,
+      won: state.winner === 'home',
     },
   ];
   return (
@@ -204,8 +205,8 @@ function FinalCard({ game, ctx }: { game: Game; ctx: Ctx }) {
   const sides = ctx.sidesOf(game);
   const running = state.phase === 'running';
   const rows = [
-    { side: sides?.home, score: game.homescore, won: state.winner === 'home' },
     { side: sides?.away, score: game.awayscore, won: state.winner === 'away' },
+    { side: sides?.home, score: game.homescore, won: state.winner === 'home' },
   ];
   return (
     <article
@@ -242,7 +243,7 @@ function FinalCard({ game, ctx }: { game: Game; ctx: Ctx }) {
   );
 }
 
-/** "Home – Away" with the winner bold and open sides as muted placeholders. */
+/** "Away – Home" with the winner bold and open sides as muted placeholders. */
 function Pairing({ game, ctx }: { game: Game; ctx: Ctx }) {
   const state = gameState(game, ctx.now);
   const sides = ctx.sidesOf(game);
@@ -265,9 +266,9 @@ function Pairing({ game, ctx }: { game: Game; ctx: Ctx }) {
   );
   return (
     <>
-      {side(sides?.home, state.winner === 'home')}
-      <span className="font-normal text-muted"> – </span>
       {side(sides?.away, state.winner === 'away')}
+      <span className="font-normal text-muted"> – </span>
+      {side(sides?.home, state.winner === 'home')}
     </>
   );
 }
@@ -280,13 +281,13 @@ const hasMine = (game: Game, ctx: Ctx) => {
   );
 };
 
-/** Result "12:7", "läuft", or time and hall. */
+/** Result "12:7" in the order of `Pairing`, "läuft", or time and hall. */
 function Outcome({ game, ctx }: { game: Game; ctx: Ctx }) {
   const state = gameState(game, ctx.now);
   if (state.phase === 'played')
     return (
       <span className="shrink-0 font-display text-lg font-bold">
-        {game.homescore ?? '–'}:{game.awayscore ?? '–'}
+        {game.awayscore ?? '–'}:{game.homescore ?? '–'}
       </span>
     );
   if (state.phase === 'running')

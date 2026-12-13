@@ -72,8 +72,8 @@ describe('buildFinalrunde, 2025 data', () => {
     );
     expect(fr.bracket?.final.label).toBe('Finale');
     expect(fr.bracket?.halves.map((h) => labels(h.rounds.flat()))).toEqual([
-      ['Halbfinale 1'],
       ['Halbfinale 2'],
+      ['Halbfinale 1'],
     ]);
     expect(fr.bracket?.thirdPlace?.label).toBe('Spiel um Platz 3');
     expect(fr.bracket?.rounds).toEqual(['Halbfinale']);
@@ -225,7 +225,7 @@ describe('buildFinalrunde, made-up cases', () => {
     expect(fr.placementGames.map((g) => g.number)).toEqual([2, 1]);
   });
 
-  it('halves follow the final’s home and away sides', () => {
+  it('halves follow the final: away side left, home side right', () => {
     const games = [
       pg(1, 'seed:1', 'seed:4', 'Halbfinale 1'),
       pg(2, 'seed:2', 'seed:3', 'Halbfinale 2'),
@@ -233,7 +233,7 @@ describe('buildFinalrunde, made-up cases', () => {
     ];
     const fr = run(games, []);
     expect(fr.bracket?.halves.map((h) => h.rounds[0][0].number)).toEqual([
-      2, 1,
+      1, 2,
     ]);
     expect(fr.hasFinal).toBe(true);
   });
@@ -267,7 +267,7 @@ describe('buildFinalrunde, made-up cases', () => {
       pg(4, 'loser:2', 'loser:1', 'Spiel um Platz 3'),
     ];
     const fr = run(games, []);
-    expect(fr.bracket?.halves[0].rounds).toEqual([[games[0]]]);
+    expect(fr.bracket?.halves[0].rounds).toEqual([[games[1]]]);
     expect(fr.bracket?.thirdPlace).toBe(games[3]);
   });
 });
@@ -340,8 +340,8 @@ describe('buildFinalrunde, quarterfinals', () => {
     const b = fr.bracket;
     expect(b?.final.number).toBe(7);
     expect(b?.halves.map((h) => h.rounds.map(numbers))).toEqual([
-      [[1, 2], [5]],
-      [[3, 4], [6]],
+      [[4, 3], [6]],
+      [[2, 1], [5]],
     ]);
     expect(b?.rounds).toEqual(['Viertelfinale', 'Halbfinale']);
     expect(b?.thirdPlace?.number).toBe(8);
@@ -394,14 +394,14 @@ describe('buildFinalrunde, quarterfinals', () => {
     expect(numbers(fr.placementGames)).toEqual([9]);
   });
 
-  it('quarterfinals follow the semifinal’s home and away sides', () => {
+  it('quarterfinals follow the semifinal: away side first', () => {
     const games = [
       ...schedule().slice(0, 4),
       pg(5, 'winner:2', 'winner:1', 'Halbfinale 1'),
       ...schedule().slice(5, 8),
     ];
     const fr = run(games, []);
-    expect(fr.bracket?.halves[0].rounds.map(numbers)).toEqual([[2, 1], [5]]);
+    expect(fr.bracket?.halves[1].rounds.map(numbers)).toEqual([[1, 2], [5]]);
   });
 
   it('a game with the same ref on both sides is not in the block', () => {
@@ -425,7 +425,7 @@ describe('buildFinalrunde, quarterfinals', () => {
       pg(7, 'winner:5', 'winner:6', 'Finale'),
     ];
     const fr = run(games, []);
-    expect(fr.bracket?.halves[1].rounds.map(numbers)).toEqual([[3, 4], [6]]);
+    expect(fr.bracket?.halves[0].rounds.map(numbers)).toEqual([[4, 3], [6]]);
     expect(fr.bracket?.thirdPlace).toBeNull();
     expect(fr.bracket?.losers).toBeNull();
   });

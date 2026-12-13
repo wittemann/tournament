@@ -26,7 +26,7 @@ Start from a copy of [schedule-example-2025.json](schedule-example-2025.json) (t
 - **halls**: in display order (the position becomes the hall's sort order). Include the event room, last.
 - **teams**: class, then group letter (one capital letter), then team names. A team is name + class; the same name can be in two classes. Classes: `T-Ball`, `Schüler`, `Jugend` (anything else needs a migration first).
 - **games**: one object per row, in any order. The kind follows from the fields:
-  - **group game**: `class`, `time` (`HH:MM`), `hall`, `home`, `away` (team names of that class and one group).
+  - **group game**: `class`, `time` (`HH:MM`), `hall`, `home`, `away` (team names of that class and one group). As in baseball, the home team is the lower one: the app shows `away` first and `home` below it.
   - **placement game**: like a group game but with a `label` ("Halbfinale 1", "Platz 5/6"), and `home`/`away` are refs instead of teams:
     - `seed:<n>`: seed n of the class across all groups.
     - `group:<G>:<n>`: place n of group G.

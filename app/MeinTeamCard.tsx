@@ -203,7 +203,7 @@ export default function MeinTeamCard({
             </div>
           </div>
           <div className="text-[15px]">
-            {sideLabel(duty.home)} – {sideLabel(duty.away)}
+            {sideLabel(duty.away)} – {sideLabel(duty.home)}
           </div>
         </div>
         {game && (

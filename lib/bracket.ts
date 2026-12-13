@@ -35,14 +35,14 @@ import {
 export interface BracketHalf<G> {
   /**
    * Rounds before the final, earliest first; within a round, the games feeding
-   * the next game's home side come before those feeding its away side.
+   * the next game's away side come before those feeding its home side.
    */
   rounds: G[][];
 }
 
 export interface Bracket<G> {
   final: G;
-  /** Left half feeds the final's home side, right half its away side. */
+  /** Left half feeds the final's away side (upper row), right half its home side. */
   halves: [BracketHalf<G>, BracketHalf<G>];
   thirdPlace: G | null;
   /**
@@ -139,8 +139,8 @@ function layout<G extends GameLike>(
   byNumber: Map<number, G>,
 ): Bracket<G> | null {
   if (!final.home_ref || !final.away_ref) return null;
-  const left = half(final.home_ref, byNumber, new Set([final]));
-  const right = half(final.away_ref, byNumber, new Set([final]));
+  const left = half(final.away_ref, byNumber, new Set([final]));
+  const right = half(final.home_ref, byNumber, new Set([final]));
   if (!left || !right) return null;
   const depth = left.rounds.length;
   if (depth > 2 || right.rounds.length !== depth) return null;
@@ -234,10 +234,10 @@ function half<G extends GameLike>(
   if (kinds.every((k) => k === 'seed' || k === 'group'))
     return { rounds: [[game]] };
   const next = new Set(seen).add(game);
-  const a = half(game.home_ref, byNumber, next);
-  const b = half(game.away_ref, byNumber, next);
+  const a = half(game.away_ref, byNumber, next);
+  const b = half(game.home_ref, byNumber, next);
   if (!a || !b || a.rounds.length !== b.rounds.length) return null;
-  // Home side's games first, so each round lines up with the next game's sides.
+  // Away side's games first (upper row), so each round lines up with the next game's sides.
   const rounds = a.rounds.map((round, i) => [...round, ...b.rounds[i]]);
   return { rounds: [...rounds, [game]] };
 }

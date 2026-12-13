@@ -67,7 +67,8 @@ function SideRow({
 
 /**
  * A game in the schedule (docs/design/README.md "Game card"). Event rows
- * (eventname) are not games and need their own card.
+ * (eventname) are not games and need their own card. The home team is always
+ * the lower row, as in baseball.
  *
  * - showTime (default): time and hall in a fixed left column, for lists of
  *   single games (team view). Off for lists grouped by time slot, where the
@@ -150,16 +151,16 @@ export default function GameCard({
           </div>
         )}
         <SideRow
-          side={sides?.home}
-          score={game.homescore}
-          played={played}
-          winner={winner === 'home'}
-        />
-        <SideRow
           side={sides?.away}
           score={game.awayscore}
           played={played}
           winner={winner === 'away'}
+        />
+        <SideRow
+          side={sides?.home}
+          score={game.homescore}
+          played={played}
+          winner={winner === 'home'}
         />
       </div>
     </article>
