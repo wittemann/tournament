@@ -69,12 +69,12 @@ export interface Finalrunde<G> {
   /** Placement games outside the bracket (all of them without one), best places first. */
   placementGames: G[];
   /**
-   * Final ranking (`placementRanking`) once the final has a result; without a
-   * final, once every place is decided. null before.
+   * Final ranking (`placementRanking`), filled place by place. null until
+   * any place has a team or candidates.
    */
   ranking: PlacementEntry[] | null;
-  /** True when the class has a final (`findFinal`), drawn or not. */
-  hasFinal: boolean;
+  /** The final has a result; without a final, every place is decided. */
+  finished: boolean;
 }
 
 const refsOf = (g: GameLike) =>
@@ -128,8 +128,8 @@ export function buildFinalrunde<G extends GameLike>(
   return {
     bracket,
     placementGames,
-    ranking: finished ? all : null,
-    hasFinal: final !== null,
+    ranking: all.some((e) => e.team || e.candidates.length > 0) ? all : null,
+    finished,
   };
 }
 

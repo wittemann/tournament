@@ -55,7 +55,7 @@ The bracket is built purely from these fields: semifinal → final edges come fr
 - **Before the group stage is finished:** show the structure with placeholders ("Platz 1 Gruppe A / Seed 1", "Sieger HF 1") plus time and hall, so people can already see when the final is.
 - **Live:** seeds fill in as soon as the group stage of that class is complete (all group games have results). Winners move forward once a result is entered. Realtime comes for free via `useRealtimeTable('games')`.
 - Each game box shows the seed number, team names, score (if played), otherwise time + hall. The winner is bold.
-- Final placement 1…n is shown at the end, or on `/standings` as the overall ranking (same function).
+- Final placement 1…n fills place by place on `/finalrunde`. An open place lists the teams that can still take it; in a round robin these come from playing through the open games by win rate (teams level on it can take any of their places).
 - Seeding is provisional while groups are still running? **No.** Only show resolved seeds when the group is finished, otherwise teams would jump around and confuse people. Optionally show "vorläufig" in grey.
 - Phone first: the two-round bracket fits at 375 px when stacked vertically (semifinals above, final below). Use the horizontal layout from `lg` up.
 

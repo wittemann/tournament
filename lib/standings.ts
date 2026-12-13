@@ -408,6 +408,12 @@ export interface PlacementEntry {
   place: number;
   /** null until the deciding game (or every game of the round robin) has a result. */
   team: string | null;
+  /**
+   * Teams that can still take an open place, as far as the results tell; a
+   * single one is certain. Empty when `team` is set or a side is still unknown
+   * (the group stage is running).
+   */
+  candidates: string[];
   /** Unresolved tie in a round robin (see TableRow.tiedWithNext). */
   tiedWithNext: boolean;
 }
@@ -434,6 +440,81 @@ export function slotKey(
     r ? slotKey(r, ctx, next) : Infinity,
   );
   return p.kind === 'winner' ? Math.min(...keys) : Math.max(...keys);
+}
+
+/**
+ * The teams a ref can still resolve to: one once it is resolved, both
+ * possible sides of an undecided game. null while a side is unknown.
+ */
+function possibleTeams(
+  ref: string,
+  ctx: StandingsContext,
+  visiting = new Set<number>(),
+): string[] | null {
+  const team = resolveRef(ref, ctx);
+  if (team) return [team];
+  const p = parseRef(ref);
+  if (p?.kind !== 'winner' && p?.kind !== 'loser') return null;
+  const game = ctx.byNumber.get(p.number);
+  if (!game?.home_ref || !game.away_ref || visiting.has(p.number)) return null;
+  const next = new Set(visiting).add(p.number);
+  const home = possibleTeams(game.home_ref, ctx, next);
+  const away = possibleTeams(game.away_ref, ctx, next);
+  return home && away && [...new Set([...home, ...away])];
+}
+
+/** Above this many open games a round robin isn't played through (3^n). */
+const MAX_OPEN_GAMES = 6;
+
+/**
+ * Who can still take each place of an undecided unit (a game or a round
+ * robin), best place first. With all teams known, every outcome of the open
+ * games is played through by win rate; teams level on it can take any of
+ * their places, since runs can still change.
+ */
+function unitCandidates(
+  games: GameLike[],
+  refs: string[],
+  ctx: StandingsContext,
+): string[][] {
+  const sides = refs.map((r) => possibleTeams(r, ctx));
+  if (sides.some((s) => s === null)) return refs.map(() => []);
+  const teams = [...new Set(sides.flatMap((s) => s!))];
+  const open = games.filter((g) => !hasResult(g));
+  if (sides.some((s) => s!.length > 1) || open.length > MAX_OPEN_GAMES)
+    return refs.map(() => teams);
+
+  const places = refs.map(() => new Set<string>());
+  const play = (i: number, points: Map<string, number>) => {
+    if (i < games.length) {
+      const { home, away } = resolveGame(games[i], ctx);
+      const { homescore: h, awayscore: a } = games[i];
+      const outcomes =
+        h !== null && a !== null ? [(Math.sign(h - a) + 1) / 2] : [1, 0.5, 0];
+      for (const won of outcomes) {
+        const next = new Map(points);
+        next.set(home!, next.get(home!)! + won);
+        next.set(away!, next.get(away!)! + 1 - won);
+        play(i + 1, next);
+      }
+      return;
+    }
+    const rate = (t: string) => points.get(t)! / gamesOf.get(t)!;
+    for (const t of teams) {
+      const better = teams.filter((o) => rate(o) > rate(t)).length;
+      const worse = teams.filter((o) => rate(o) < rate(t)).length;
+      for (let i = better; i < teams.length - worse; i++) places[i].add(t);
+    }
+  };
+  const gamesOf = new Map(
+    teams.map((t) => [
+      t,
+      games.filter((g) => Object.values(resolveGame(g, ctx)).includes(t))
+        .length,
+    ]),
+  );
+  play(0, new Map(teams.map((t) => [t, 0])));
+  return places.map((p) => teams.filter((t) => p.has(t)));
 }
 
 /**
@@ -497,8 +578,13 @@ export function placementRanking(ctx: StandingsContext): PlacementEntry[] {
         return home !== null && away !== null;
       });
     if (!decided) {
-      refs.forEach((_, i) =>
-        result.push({ place: start + i, team: null, tiedWithNext: false }),
+      unitCandidates(games, refs, ctx).forEach((candidates, i) =>
+        result.push({
+          place: start + i,
+          team: null,
+          candidates,
+          tiedWithNext: false,
+        }),
       );
       continue;
     }
@@ -511,6 +597,7 @@ export function placementRanking(ctx: StandingsContext): PlacementEntry[] {
       result.push({
         place: start + row.place - 1,
         team: row.team,
+        candidates: [],
         tiedWithNext: row.tiedWithNext,
       });
     }
@@ -552,6 +639,7 @@ export function placementRanking(ctx: StandingsContext): PlacementEntry[] {
         result.push({
           place: result.length + 1,
           team: bye[0].team,
+          candidates: [],
           // Last place: no "next" entry to be tied with.
           tiedWithNext: false,
         });
@@ -618,10 +706,10 @@ export function tieBlocks(
   return blocks;
 }
 
-/** German list of names: "A", "A und B", "A, B und C". */
-export function joinNames(names: string[]): string {
+/** German list of names: "A", "A und B", "A, B und C" (or with "oder"). */
+export function joinNames(names: string[], word = 'und'): string {
   if (names.length < 2) return names.join('');
-  return `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}`;
+  return `${names.slice(0, -1).join(', ')} ${word} ${names[names.length - 1]}`;
 }
 
 /** Signed run difference with a real minus sign: "+71", "−33", "0". */

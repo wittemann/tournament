@@ -124,7 +124,7 @@ describe('buildFinalrunde, made-up cases', () => {
     expect(fr.ranking).toBeNull();
   });
 
-  it('partial results: no ranking until the final is played', () => {
+  it('partial results: decided places and who can still take the open ones', () => {
     const games = [
       ...group,
       pg(1, 'seed:1', 'seed:4', 'Halbfinale 1', [9, 3]),
@@ -132,7 +132,15 @@ describe('buildFinalrunde, made-up cases', () => {
       pg(3, 'winner:1', 'winner:2', 'Finale'),
       pg(5, 'seed:5', 'seed:6', 'Platz 5/6', [4, 7]),
     ];
-    expect(run(games, teams).ranking).toBeNull();
+    const fr = run(games, teams);
+    expect(fr.finished).toBe(false);
+    // No 3rd-place game here, so the 5/6 game decides places 3 and 4.
+    expect(fr.ranking?.map((e) => e.team ?? e.candidates)).toEqual([
+      ['A1', 'A2', 'A3'],
+      ['A1', 'A2', 'A3'],
+      'A6',
+      'A5',
+    ]);
   });
 
   it('final played: ranking, also with an open lower game', () => {
@@ -145,11 +153,12 @@ describe('buildFinalrunde, made-up cases', () => {
     ];
     const fr = run(games, teams);
     expect(fr.bracket?.thirdPlace).toBeNull();
+    expect(fr.finished).toBe(true);
     expect(fr.ranking).toEqual([
-      { place: 1, team: 'A3', tiedWithNext: false },
-      { place: 2, team: 'A1', tiedWithNext: false },
-      { place: 3, team: null, tiedWithNext: false },
-      { place: 4, team: null, tiedWithNext: false },
+      { place: 1, team: 'A3', candidates: [], tiedWithNext: false },
+      { place: 2, team: 'A1', candidates: [], tiedWithNext: false },
+      { place: 3, team: null, candidates: ['A5', 'A6'], tiedWithNext: false },
+      { place: 4, team: null, candidates: ['A5', 'A6'], tiedWithNext: false },
     ]);
   });
 
@@ -159,7 +168,7 @@ describe('buildFinalrunde, made-up cases', () => {
       bracket: null,
       placementGames: [],
       ranking: null,
-      hasFinal: false,
+      finished: false,
     });
   });
 
@@ -167,9 +176,12 @@ describe('buildFinalrunde, made-up cases', () => {
     const open = run([...group, pg(1, 'seed:1', 'seed:2', 'Platz 1/2')], teams);
     expect(open.bracket).toBeNull();
     // The best-slot game counts as the final, even without semifinals.
-    expect(open.hasFinal).toBe(true);
+    expect(open.finished).toBe(false);
     expect(open.placementGames.map((g) => g.number)).toEqual([1]);
-    expect(open.ranking).toBeNull();
+    expect(open.ranking?.map((e) => e.candidates)).toEqual([
+      ['A1', 'A2'],
+      ['A1', 'A2'],
+    ]);
     const done = run(
       [...group, pg(1, 'seed:1', 'seed:2', 'Platz 1/2', [1, 4])],
       teams,
@@ -177,7 +189,7 @@ describe('buildFinalrunde, made-up cases', () => {
     expect(done.ranking?.map((e) => e.team)).toEqual(['A2', 'A1']);
   });
 
-  it('only a round robin: no final, ranking once every game is played', () => {
+  it('only a round robin: no final, finished once every game is played', () => {
     const rr = (scores: ([number, number] | undefined)[]) => [
       ...group,
       pg(1, 'seed:1', 'seed:2', 'Runde 1–3', scores[0]),
@@ -185,8 +197,21 @@ describe('buildFinalrunde, made-up cases', () => {
       pg(3, 'seed:3', 'seed:1', 'Runde 1–3', scores[2]),
     ];
     const open = run(rr([[5, 1], undefined, undefined]), teams);
-    expect(open.hasFinal).toBe(false);
-    expect(open.ranking).toBeNull();
+    expect(open.finished).toBe(false);
+    // A1 beat A2, so A2 can't win the round robin alone, but still share it.
+    expect(open.ranking?.map((e) => e.candidates)).toEqual([
+      ['A1', 'A2', 'A3'],
+      ['A1', 'A2', 'A3'],
+      ['A1', 'A2', 'A3'],
+    ]);
+    const almost = run(rr([[5, 1], undefined, [1, 7]]), teams);
+    // A1 won both games: 1st for certain.
+    expect(almost.ranking?.map((e) => e.candidates)).toEqual([
+      ['A1'],
+      ['A2', 'A3'],
+      ['A2', 'A3'],
+    ]);
+    expect(almost.finished).toBe(false);
     const done = run(
       rr([
         [5, 1],
@@ -235,7 +260,6 @@ describe('buildFinalrunde, made-up cases', () => {
     expect(fr.bracket?.halves.map((h) => h.rounds[0][0].number)).toEqual([
       1, 2,
     ]);
-    expect(fr.hasFinal).toBe(true);
   });
 
   it('round name: null when the feeders have no or different labels', () => {
@@ -354,10 +378,13 @@ describe('buildFinalrunde, quarterfinals', () => {
     expect(fr.ranking).toBeNull();
   });
 
-  it('quarterfinals played: same structure, no ranking yet', () => {
+  it('quarterfinals played: same structure, four teams per half of the places', () => {
     const fr = withGroups(quarters);
     expect(numbers(fr.bracket?.losers?.games)).toEqual([9, 10, 11, 12]);
-    expect(fr.ranking).toBeNull();
+    expect(fr.finished).toBe(false);
+    expect(fr.ranking?.map((e) => e.candidates.length)).toEqual(
+      Array(8).fill(4),
+    );
   });
 
   it('all played: full ranking 1–8', () => {

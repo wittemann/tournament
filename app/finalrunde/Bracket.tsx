@@ -5,7 +5,7 @@ import type { Game } from '../types';
 import { seedTag, type Finalrunde } from '@/lib/bracket';
 import { gameState, type GameState } from '@/lib/gameStatus';
 import { shortLabel, type GameSides, type Side } from '@/lib/schedule';
-import type { PlacementEntry } from '@/lib/standings';
+import { joinNames, type PlacementEntry } from '@/lib/standings';
 
 // Finalrunde as in the design (docs/design/screens/Finalrunde.dc.html):
 // semifinals in two columns joined to the dark final card, the 3rd-place
@@ -368,13 +368,18 @@ function PlacementList({ games, ctx }: { games: Game[]; ctx: Ctx }) {
   );
 }
 
+/** More possible teams than this say nothing: the place shows "–". */
+const MAX_CANDIDATES = 4;
+
+/**
+ * Final ranking, filled place by place: a team as soon as its place is
+ * certain, else the teams that can still take it, muted.
+ */
 function Endstand({
   ranking,
-  hasFinal,
   selectedTeam,
 }: {
   ranking: PlacementEntry[] | null;
-  hasFinal: boolean;
   selectedTeam: string;
 }) {
   if (!ranking)
@@ -395,15 +400,16 @@ function Endstand({
           <circle cx="12" cy="12" r="9" />
           <path d="M12 7v5l3 2" />
         </svg>
-        {hasFinal
-          ? 'Wird nach dem Finale angezeigt.'
-          : 'Wird angezeigt, sobald alle Plätze feststehen.'}
+        Füllt sich, sobald die ersten Plätze feststehen.
       </div>
     );
   return (
     <ol className="overflow-hidden rounded-card bg-base-100">
       {ranking.map((entry, i) => {
-        const mine = entry.team !== null && entry.team === selectedTeam;
+        const { candidates } = entry;
+        const team =
+          entry.team ?? (candidates.length === 1 ? candidates[0] : null);
+        const mine = team !== null && team === selectedTeam;
         return (
           <li
             key={entry.place}
@@ -414,14 +420,21 @@ function Endstand({
               <span className="sr-only">.</span>
             </span>
             <span
-              className={`min-w-0 flex-1 ${entry.team ? 'font-semibold' : 'text-muted'}`}
+              className={`min-w-0 flex-1 ${team ? 'font-semibold' : 'text-[15px] text-muted'}`}
             >
-              {entry.team ?? (
-                <>
-                  <span aria-hidden="true">–</span>
-                  <span className="sr-only">noch offen</span>
-                </>
-              )}
+              {team ??
+                (candidates.length > 0 &&
+                candidates.length <= MAX_CANDIDATES ? (
+                  <>
+                    <span className="sr-only">noch offen: </span>
+                    {joinNames(candidates, 'oder')}
+                  </>
+                ) : (
+                  <>
+                    <span aria-hidden="true">–</span>
+                    <span className="sr-only">noch offen</span>
+                  </>
+                ))}
               {mine && (
                 <>
                   {' '}
@@ -437,7 +450,7 @@ function Endstand({
 }
 
 export default function Bracket({
-  finalrunde: { bracket, placementGames, ranking, hasFinal },
+  finalrunde: { bracket, placementGames, ranking, finished },
   sidesOf,
   now,
   selectedTeam,
@@ -464,18 +477,14 @@ export default function Bracket({
   const endstand = (
     <section aria-label="Endstand" className="flex flex-col gap-2.5">
       <SectionHeading>Endstand</SectionHeading>
-      <Endstand
-        ranking={ranking}
-        hasFinal={hasFinal}
-        selectedTeam={selectedTeam}
-      />
+      <Endstand ranking={ranking} selectedTeam={selectedTeam} />
     </section>
   );
 
   return (
     <div className="space-y-6">
-      {/* Once the Endstand is decided, it is what people look for. */}
-      {ranking && endstand}
+      {/* Once the final is played, the Endstand is what people look for. */}
+      {finished && endstand}
       {bracket && (
         <section
           aria-label={`${rounds.join(', ')} und ${finalName}`}
@@ -519,7 +528,7 @@ export default function Bracket({
           <PlacementList games={placementGames} ctx={ctx} />
         </section>
       )}
-      {!ranking && endstand}
+      {!finished && endstand}
     </div>
   );
 }
