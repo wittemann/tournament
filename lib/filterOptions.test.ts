@@ -73,7 +73,7 @@ describe('hallOptions', () => {
 
 describe('matchesFilters', () => {
   const played = game('Jugend', 'Halle 5');
-  const event = game('T-Ball', 'Foyer', 'Technische Konferenz');
+  const event = game('T-Ball', 'Gastronomiebereich', 'Technische Konferenz');
 
   it('shows everything without a filter', () => {
     expect(matchesFilters(played, 'all', 'all')).toBe(true);

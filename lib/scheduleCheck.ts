@@ -73,7 +73,7 @@ export interface NumberedGame {
 
 /** Longer placement labels wrap to three lines in the Platzierungsspiele list. */
 export const MAX_LABEL_LENGTH = 16;
-export const EVENT_ROOM = 'Foyer';
+export const EVENT_ROOM = 'Gastronomiebereich';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const CONTROL = /[\u0000-\u001f\u007f]/;

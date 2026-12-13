@@ -6,7 +6,8 @@ import type { Game } from './types';
  * (docs/design/README.md "Event card"): dark card, title in condensed
  * uppercase. Events have no teams or scores.
  *
- * - showTime (default): time and hall in a fixed left column, like GameCard.
+ * - showTime (default): time in a fixed left column, like GameCard, but the
+ *   room goes below the title: "Gastronomiebereich" is too wide for the column.
  *   Off for lists grouped by time slot: the slot heading shows the time, the
  *   hall and class tag move into a top row above the title (each class has
  *   its own Technische Konferenz and Siegerehrung).
@@ -23,11 +24,8 @@ export default function EventCard({
   return (
     <article className="flex items-center gap-3.5 rounded-game bg-neutral px-3.5 py-3.5 text-neutral-content">
       {showTime ? (
-        <div className="flex w-[58px] shrink-0 flex-col gap-0.5">
-          <div className="font-display text-[22px] leading-none font-bold">
-            {time}
-          </div>
-          <div className="text-[13px] opacity-80">{game.location}</div>
+        <div className="w-[58px] shrink-0 font-display text-[22px] leading-none font-bold">
+          {time}
         </div>
       ) : null}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -42,6 +40,9 @@ export default function EventCard({
         <div className="font-display text-[22px] leading-tight font-bold tracking-[0.4px] uppercase">
           {game.eventname}
         </div>
+        {showTime && game.location && (
+          <div className="text-[13px] opacity-80">{game.location}</div>
+        )}
       </div>
     </article>
   );

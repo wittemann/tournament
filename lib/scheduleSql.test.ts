@@ -3,7 +3,7 @@ import type { ScheduleInput } from '@/lib/scheduleCheck';
 import { scheduleToSql, sqlString } from '@/lib/scheduleSql';
 
 const input: ScheduleInput = {
-  halls: ['Halle 1', 'Foyer'],
+  halls: ['Halle 1', 'Gastronomiebereich'],
   teams: {
     'T-Ball': { A: ["D'Arc", 'Eve', 'Flo'] },
     Schüler: { A: ['Zed', 'Yan'] },
@@ -34,7 +34,12 @@ const input: ScheduleInput = {
       scorer: 'Zed',
       scorerClass: 'Schüler',
     },
-    { class: 'Schüler', time: '10:30', hall: 'Foyer', event: 'Siegerehrung' },
+    {
+      class: 'Schüler',
+      time: '10:30',
+      hall: 'Gastronomiebereich',
+      event: 'Siegerehrung',
+    },
   ],
 };
 
@@ -65,7 +70,7 @@ describe('scheduleToSql', () => {
   });
 
   it('writes halls in order and quoted team literals in class order', () => {
-    expect(sql).toContain("('Halle 1', 1),\n  ('Foyer', 2);");
+    expect(sql).toContain("('Halle 1', 1),\n  ('Gastronomiebereich', 2);");
     expect(sql).toContain("('D''Arc', 'T-Ball', 'A')");
     expect(sql.indexOf("'T-Ball', 'A'")).toBeLessThan(
       sql.indexOf("'Schüler', 'A'"),
@@ -80,7 +85,7 @@ describe('scheduleToSql', () => {
         "  (1, 'group', null, 'D''Arc', 'Eve', null, null, 'Zed', 'Schüler', null, 'T-Ball', '08:00:00', 'Halle 1', null),",
         "  (2, 'placement', 'Halbfinale', null, null, 'seed:1', 'seed:3', null, null, null, 'T-Ball', '09:00:00', 'Halle 1', null),",
         "  (3, 'placement', 'Finale', null, null, 'winner:2', 'seed:2', null, null, null, 'T-Ball', '10:00:00', 'Halle 1', null),",
-        "  (null, null, null, null, null, null, null, null, null, null, 'Schüler', '10:30:00', 'Foyer', 'Siegerehrung');",
+        "  (null, null, null, null, null, null, null, null, null, null, 'Schüler', '10:30:00', 'Gastronomiebereich', 'Siegerehrung');",
         '',
         '',
       ].join('\n'),
@@ -102,7 +107,7 @@ describe('scheduleToSql', () => {
     withRole.games.push({
       class: 'Schüler',
       time: '10:00',
-      hall: 'Foyer',
+      hall: 'Gastronomiebereich',
       label: 'Finale',
       home: 'seed:1',
       away: 'seed:2',
@@ -110,7 +115,7 @@ describe('scheduleToSql', () => {
       scorerClass: 'T-Ball',
     });
     expect(scheduleToSql(withRole)).toContain(
-      "  (4, 'placement', 'Finale', null, null, 'seed:1', 'seed:2', null, 'T-Ball', 'loser:2', 'Schüler', '10:00:00', 'Foyer', null),",
+      "  (4, 'placement', 'Finale', null, null, 'seed:1', 'seed:2', null, 'T-Ball', 'loser:2', 'Schüler', '10:00:00', 'Gastronomiebereich', null),",
     );
   });
 

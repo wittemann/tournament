@@ -9,7 +9,7 @@ Start from a copy of [schedule-example-2025.json](schedule-example-2025.json) (t
 ```json
 {
   "date": "2026-12-12",
-  "halls": ["Halle 1", "Halle 2", "Foyer"],
+  "halls": ["Halle 1", "Halle 2", "Gastronomiebereich"],
   "teams": {
     "T-Ball": { "A": ["Nagold", "Bretten"], "B": ["Karlsruhe", "Remchingen"] }
   },
@@ -17,7 +17,7 @@ Start from a copy of [schedule-example-2025.json](schedule-example-2025.json) (t
     { "class": "T-Ball", "time": "09:00", "hall": "Halle 1", "home": "Nagold", "away": "Bretten", "scorer": "Karlsruhe" },
     { "class": "T-Ball", "time": "12:00", "hall": "Halle 1", "label": "Halbfinale 1", "home": "seed:1", "away": "seed:4" },
     { "class": "T-Ball", "time": "12:30", "hall": "Halle 1", "label": "Finale", "home": "winner:Halbfinale 1", "away": "winner:Halbfinale 2" },
-    { "class": "T-Ball", "time": "13:30", "hall": "Foyer", "event": "Siegerehrung" }
+    { "class": "T-Ball", "time": "13:30", "hall": "Gastronomiebereich", "event": "Siegerehrung" }
   ]
 }
 ```
@@ -32,7 +32,7 @@ Start from a copy of [schedule-example-2025.json](schedule-example-2025.json) (t
     - `group:<G>:<n>`: place n of group G.
     - `winner:<label>` / `loser:<label>`: winner or loser of the placement game with that label (same class, played earlier). You never write game numbers; the script assigns them (by time, then hall order, then file order, across all classes) and rewrites these refs to `winner:<number>`.
     - Use one style per class, `seed:` or `group:`, not both.
-  - **event**: `class`, `time`, `hall`, `event` ("Siegerehrung", "Mittagspause"). The class is needed because the class filter would hide the event otherwise. Name the room `Foyer`, no emoji.
+  - **event**: `class`, `time`, `hall`, `event` ("Siegerehrung", "Mittagspause"). The class is needed because the class filter would hide the event otherwise. Name the room `Gastronomiebereich`, no emoji.
   - **scorer** (optional, on any game): the team keeping score. `scorerClass` is only needed when that team is in another class.
   - **scorerRef** (optional, on placement games, instead of `scorer`): the scorer by role, because the teams aren't known yet, e.g. `"scorerRef": "loser:Spiel um Platz 3"` on the Finale. The same ref forms as `home`/`away` (`seed:5`, `group:A:3`, `winner:Halbfinale 1`, `loser:Platz 5/6`); it means a team of the game's class, or of `scorerClass` when given: `"scorerRef": "group:A:3", "scorerClass": "T-Ball"` on a Jugend game is the T-Ball team placed 3rd in T-Ball group A, and `"scorerRef": "winner:Platz 7/8", "scorerClass": "T-Ball"` the winner of the T-Ball game labelled "Platz 7/8". The app shows the placeholder ("Verlierer Spiel um Platz 3", or "3. Gruppe A (T-Ball)" for a role of another class) until the team is known, then the team, and the duty appears in that team's "Mein Team".
 - Scores are not part of the file; they are entered live.
@@ -49,7 +49,7 @@ The output file defaults to the input name with `.sql`. Every finding names the 
 
 For `scorerRef` also: `scorer` on the same game; a `scorerRef` on an event or a group game; `scorerClass` without `scorer` or `scorerRef`; an unknown `scorerClass`. The ref rules above apply to it too, in the scorer's class (parsing, played strictly earlier, beyond the teams or the group of that class, one style per class, ambiguous label; `winner:`/`loser:` labels are looked up in that class). Then the **clash check**, also in the scorer's class: across every possible result combination of the placement games, the role's team must not, at the same start time, also play or score another game (role or fixed `scorer`; a fixed scorer of that class can be any seed, or any place of its own group). The error names the results it takes, and the class for a role of another class (`scorer role "group:A:3" (T-Ball)`). A role in a slot with group games of its class (the scorer's class, not the game's) is an error outright, since the role could be any team of the class.
 
-**Warnings** (read them, usually fix): event room not `Foyer`; emoji in an event name; placement label longer than 16 characters; several placement games with the same label that nothing references and that aren't a round robin; a team without any group game.
+**Warnings** (read them, usually fix): event room not `Gastronomiebereich`; emoji in an event name; placement label longer than 16 characters; several placement games with the same label that nothing references and that aren't a round robin; a team without any group game.
 
 What the checker can't know: slot overlap between different start times (a 12:15 game in a hall with a 12:00 game), and who plays a placement game before the group stage is done, except for the clashes of a `scorerRef` above (a fixed `scorer` next to a placement game without roles isn't checked).
 

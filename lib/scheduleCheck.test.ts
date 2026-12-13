@@ -26,7 +26,7 @@ const clone = <T>(v: T): T => structuredClone(v);
 /** Two groups of three T-Ball teams, semifinals (1v4, 2v3), final, 3rd place. */
 function small(): ScheduleInput {
   return {
-    halls: ['Halle 1', 'Halle 2', 'Foyer'],
+    halls: ['Halle 1', 'Halle 2', 'Gastronomiebereich'],
     teams: {
       'T-Ball': { A: ['Ada', 'Bob', 'Cy'], B: ["D'Arc", 'Eve', 'Flo'] },
     },
@@ -107,7 +107,12 @@ function small(): ScheduleInput {
         home: 'loser:Halbfinale 1',
         away: 'loser:Halbfinale 2',
       },
-      { class: 'T-Ball', time: '11:30', hall: 'Foyer', event: 'Siegerehrung' },
+      {
+        class: 'T-Ball',
+        time: '11:30',
+        hall: 'Gastronomiebereich',
+        event: 'Siegerehrung',
+      },
     ],
   };
 }
@@ -121,7 +126,9 @@ describe('the 2025 data', () => {
       14,
     );
     // Essensraum and emoji: one each for the four events.
-    expect(warnings.filter((m) => m.includes('"Foyer"'))).toHaveLength(4);
+    expect(
+      warnings.filter((m) => m.includes('"Gastronomiebereich"')),
+    ).toHaveLength(4);
     expect(warnings.filter((m) => m.includes('emoji'))).toHaveLength(4);
     // 3 + 3 round-robin games with long labels, and no duplicate-label noise.
     expect(warnings.filter((m) => m.includes('characters'))).toHaveLength(6);
@@ -826,9 +833,9 @@ describe('warnings', () => {
     return warningsOf(s).join('\n');
   };
 
-  it('event room other than Foyer', () =>
+  it('event room other than Gastronomiebereich', () =>
     expect(warned((s) => (s.games[10].hall = 'Halle 1'))).toContain(
-      'should happen in "Foyer"',
+      'should happen in "Gastronomiebereich"',
     ));
   it('emoji in an event name', () =>
     expect(warned((s) => (s.games[10].event = '🏆 Siegerehrung'))).toContain(
@@ -846,7 +853,7 @@ describe('warnings', () => {
         {
           class: 'T-Ball',
           time: '11:00',
-          hall: 'Foyer',
+          hall: 'Gastronomiebereich',
           label: 'Platz 5',
           home: 'seed:5',
           away: 'seed:6',
