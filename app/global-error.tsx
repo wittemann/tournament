@@ -1,23 +1,13 @@
 'use client';
 
-import * as Sentry from '@sentry/nextjs';
-import NextError from 'next/error';
-import { useEffect } from 'react';
+import ErrorCard from './ErrorCard';
+import './globals.css';
 
-export default function GlobalError({
-  error,
-}: {
-  error: Error & { digest?: string };
-}) {
-  useEffect(() => {
-    Sentry.captureException(error);
-  }, [error]);
-
+export default function GlobalError({ error }: { error: unknown }) {
   return (
-    <html lang="de">
-      <body>
-        {/* statusCode is required by NextError; 0 renders a generic message. */}
-        <NextError statusCode={0} />
+    <html lang="de" translate="no">
+      <body className="min-h-screen bg-base-200 p-4 text-base-content">
+        <ErrorCard error={error} />
       </body>
     </html>
   );

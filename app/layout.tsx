@@ -21,6 +21,8 @@ const barlowCondensed = Barlow_Condensed({
 export const metadata: Metadata = {
   title: 'Bretten Kangaroos Xmas-Ball',
   description: 'Spielplan für den Bretten Kangaroos Xmas-Ball',
+  // See translate="no" below; Chrome reads this one for its offer to translate.
+  other: { google: 'notranslate' },
 };
 
 export default function RootLayout({
@@ -31,6 +33,9 @@ export default function RootLayout({
   return (
     <html
       lang="de"
+      // Browser translation replaces React's text nodes; the next live update
+      // then crashed the page (Sentry, 2026-12-12: 18 times in Chrome).
+      translate="no"
       className={`${barlow.variable} ${barlowCondensed.variable}`}
     >
       <body className="bg-base-200 text-base-content min-h-screen">

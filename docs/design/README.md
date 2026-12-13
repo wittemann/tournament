@@ -85,7 +85,7 @@ Decided in the build ([review-later](../review-later.md)), drawn in `Zustaende.d
 
 ## Loading, empty and connection states
 
-One `StatusCard` (white card, muted text, one line) for loading and empty messages ("du" form, e.g. "Passe die Filter an."). "Keine Verbindung – die Daten sind evtl. nicht aktuell." is an amber banner (scorer tones, not the red of running games) above the stale rows, which stay visible. Empty messages are hidden while the banner shows.
+One `StatusCard` (white card, muted text, one line) for loading and empty messages ("du" form, e.g. "Passe die Filter an."). "Keine Verbindung – die Daten sind evtl. nicht aktuell." is an amber banner (scorer tones, not the red of running games) above the stale rows, which stay visible. Empty messages are hidden while the banner shows. A crashed page shows "Da ist etwas schiefgelaufen." with a "Neu laden" button (`ErrorCard`).
 
 ## Build differs from the canvas
 
