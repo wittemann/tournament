@@ -28,20 +28,20 @@ type Order = { column: string; ascending?: boolean };
 // under a banner. A phone waking up refetches at once but can take several
 // seconds to rejoin, so shorter drops stay quiet.
 //
-// Sentry hears about an outage only once it has lasted CHANNEL_REPORT_DELAY_MS
-// while the page is visible and the browser online: supabase-js rejoins by
-// itself, and mobile networks drop sockets all the time (live, Nov 2026: every
-// event was a phone reconnecting). One report per REPORT_INTERVAL_MS covers all
-// tables, since a drop hits every channel on the shared socket at once.
+// While the channel stays down, a visible page polls every POLL_INTERVAL_MS, so
+// results keep coming in where only the socket fails. Sentry doesn't hear about
+// the channel itself: supabase-js rejoins by itself, and mobile networks drop
+// sockets all the time (live, Nov and Dec 2026: every event was a phone
+// reconnecting). A real outage shows up as failing polls instead.
 //
 // A fetch that got no response at all (status 0: offline, a flaky mobile
 // network, or a reload cancelling the requests in flight; live, Nov 2026) is
 // reported only after NETWORK_FAILURE_REPORT_COUNT in a row while visible and
-// online, through the same throttle. The banner shows it either way. Fetches
-// that got an HTTP error still report at once.
+// online, and once per REPORT_INTERVAL_MS for all tables. The banner shows it
+// either way. Fetches that got an HTTP error still report at once.
 const CHANNEL_DOWN_DELAY_MS = 15_000;
 const NETWORK_FAILURE_REPORT_COUNT = 3;
-const CHANNEL_REPORT_DELAY_MS = 60_000;
+const POLL_INTERVAL_MS = 30_000;
 const REPORT_INTERVAL_MS = 10 * 60_000;
 const reportThrottle = createReportThrottle(REPORT_INTERVAL_MS);
 
@@ -81,7 +81,7 @@ export function useRealtimeTable<T>(
     const gate = createResponseGate();
     let cancelled = false;
     let downTimer: ReturnType<typeof setTimeout> | undefined;
-    let reportTimer: ReturnType<typeof setTimeout> | undefined;
+    let pollTimer: ReturnType<typeof setInterval> | undefined;
 
     // Status-0 fetches in a row, reset by any response.
     let networkFailures = 0;
@@ -142,46 +142,37 @@ export function useRealtimeTable<T>(
           previous = status;
           if (status === 'SUBSCRIBED') {
             outage = undefined;
-            clearOutageTimers();
+            stopOutage();
             setChannelDown(false);
-          } else if (status === 'CLOSED') {
-            closed = true;
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          } else {
+            // CHANNEL_ERROR, TIMED_OUT or CLOSED.
+            if (status === 'CLOSED') closed = true;
             outage = { status, err };
-            armOutageTimers();
+            armOutage();
           }
         });
     };
 
-    // Set while the channel is down (until SUBSCRIBED), for the timers below.
+    // Set while the channel is down (until SUBSCRIBED), for the timer below.
     let outage: { status: string; err: unknown } | undefined;
-    // A failing channel retries and errors again; each timer is armed once and
-    // kept until it fires or SUBSCRIBED clears it.
-    const armOutageTimers = () => {
+    const poll = () => {
+      if (document.visibilityState === 'visible') fetchRows();
+    };
+    // A failing channel retries and errors again; the timer is armed once and
+    // kept until SUBSCRIBED clears it.
+    const armOutage = () => {
       downTimer ??= setTimeout(() => {
         setChannelDown(true);
         console.error(`Realtime ${outage?.status} (${table}):`, outage?.err);
+        poll();
+        pollTimer = setInterval(poll, POLL_INTERVAL_MS);
       }, CHANNEL_DOWN_DELAY_MS);
-      reportTimer ??= setTimeout(() => {
-        // Cleared first, so a report skipped here is retried on the next
-        // failing status instead of never.
-        reportTimer = undefined;
-        if (!outage) return;
-        if (document.visibilityState !== 'visible') return;
-        if (!navigator.onLine) return;
-        if (!reportThrottle.tryReport(Date.now())) return;
-        const { status, err } = outage;
-        Sentry.captureException(
-          err ?? new Error(`Realtime channel ${status} (${table})`),
-          { tags: { table, source: 'realtime', status } },
-        );
-      }, CHANNEL_REPORT_DELAY_MS);
     };
-    const clearOutageTimers = () => {
+    const stopOutage = () => {
       clearTimeout(downTimer);
-      clearTimeout(reportTimer);
+      clearInterval(pollTimer);
       downTimer = undefined;
-      reportTimer = undefined;
+      pollTimer = undefined;
     };
 
     fetchRows();
@@ -195,8 +186,8 @@ export function useRealtimeTable<T>(
       // would fire right after resume, before the rejoin. Restart them so the
       // outage is timed from the wake-up. The banner already shown stays.
       if (outage) {
-        clearOutageTimers();
-        armOutageTimers();
+        stopOutage();
+        armOutage();
       }
       if (closed) {
         closed = false;
@@ -215,7 +206,7 @@ export function useRealtimeTable<T>(
 
     return () => {
       cancelled = true;
-      clearOutageTimers();
+      stopOutage();
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('online', wake);
       window.removeEventListener('pageshow', onPageShow);

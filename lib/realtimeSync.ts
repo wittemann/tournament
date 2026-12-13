@@ -41,9 +41,8 @@ export function createResponseGate() {
   };
 }
 
-// One drop usually hits every channel on the page at once (the socket is
-// shared), so without this each table would report the same outage. Lets one
-// report through per `intervalMs`, across all tables.
+// An outage fails the fetches of every table on the page at once, so without
+// this each table would report it. Lets one report through per `intervalMs`, across all tables.
 export function createReportThrottle(intervalMs: number) {
   let last = -Infinity;
   return {
