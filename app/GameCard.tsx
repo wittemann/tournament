@@ -44,18 +44,18 @@ function SideRow({
       <span className="min-w-0">
         {winner && <span className="sr-only">Sieger: </span>}
         {side?.team ?? side?.ref}
+        {home && (
+          <>
+            {' '}
+            <HomeTag />
+          </>
+        )}
         {side?.team && side.ref && (
           <>
             {' '}
             <span className="ml-1 text-xs font-normal text-muted">
               {side.ref}
             </span>
-          </>
-        )}
-        {home && (
-          <>
-            {' '}
-            <HomeTag />
           </>
         )}
       </span>
