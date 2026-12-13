@@ -72,9 +72,8 @@ export interface GameSides {
   away: Side;
   /**
    * Only on a game that names its scorer by role (`scorer_ref`), which means
-   * a team of `scorer_class`, or of the game's own class when that is null. A
-   * role of another class names it in its placeholder ("3. Gruppe A
-   * (T-Ball)"). A fixed `scorer` stays on the game.
+   * a team of `scorer_class`, or of the game's own class when that is null.
+   * The card adds the class. A fixed `scorer` stays on the game.
    */
   scorer?: Side;
 }
@@ -128,7 +127,6 @@ export function gameSides(
         scorer: scorerSide(
           game.scorer_ref,
           game.scorer_class ?? game.class,
-          game.class,
           contextOf,
         ),
       }),
@@ -137,18 +135,16 @@ export function gameSides(
   return result;
 }
 
-/** A scorer role resolved in its class; the placeholder names a foreign class. */
+/** A scorer role resolved in its class. */
 function scorerSide(
   ref: string,
   cls: GameClass,
-  gameClass: GameClass,
   contextOf: (cls: GameClass) => ReturnType<typeof standingsContext>,
 ): Side {
   const ctx = contextOf(cls);
-  const label = refLabel(ref, (n) => ctx.byNumber.get(n)?.label);
   return {
     team: resolveRef(ref, ctx),
-    ref: cls === gameClass ? label : `${label} (${cls})`,
+    ref: refLabel(ref, (n) => ctx.byNumber.get(n)?.label),
   };
 }
 

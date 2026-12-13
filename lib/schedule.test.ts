@@ -166,19 +166,19 @@ describe('gameSides', () => {
       const scorerOf = (games: G[]) =>
         gameSides(games, [...teams, ...tball]).get(1021)?.scorer;
 
-      it('names the class in the placeholder', () => {
+      it('shows the placeholder of the scorer class', () => {
         expect(
           scorerOf([...tballGroup(false), platz78(), jugend('group:A:3')]),
-        ).toEqual({ team: null, ref: '3. Gruppe A (T-Ball)' });
+        ).toEqual({ team: null, ref: '3. Gruppe A' });
         expect(
           scorerOf([...tballGroup(false), platz78(), jugend('winner:20')]),
-        ).toEqual({ team: null, ref: 'Sieger Platz 7/8 (T-Ball)' });
+        ).toEqual({ team: null, ref: 'Sieger Platz 7/8' });
       });
 
       it('resolves in the scorer class', () => {
         expect(
           scorerOf([...tballGroup(true), platz78(), jugend('group:A:3')]),
-        ).toEqual({ team: 'T3', ref: '3. Gruppe A (T-Ball)' });
+        ).toEqual({ team: 'T3', ref: '3. Gruppe A' });
         expect(
           scorerOf([...tballGroup(true), platz78(2, 9), jugend('winner:20')])
             ?.team,

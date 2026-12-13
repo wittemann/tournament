@@ -83,8 +83,9 @@ function SideRow({
  *   single games (team view). Off for lists grouped by time slot, where the
  *   hall moves into the top row next to the class tag and "läuft" moves
  *   to the slot heading (the card keeps its red outline).
- * - showClass / showScorer: class tag and "Scorer: …" in the top row
- *   (all-teams view).
+ * - showClass / showScorer: class tag and "Scorer: Stuttgart 1 (Jugend)" in
+ *   the top row (all-teams view). Always with the scorer's class: it can
+ *   differ from the game's, and team names repeat across classes.
  * - highlight 'next': green outline for the selected team's next game. A
  *   running game keeps its red outline instead.
  */
@@ -151,7 +152,11 @@ export default function GameCard({
             {showClass && <ClassTag cls={game.class} />}
             {/* The slot heading shows "läuft"; the card only has its red outline. */}
             {!showTime && running && <span className="sr-only">läuft</span>}
-            {scorer && <span className="ml-auto">Scorer: {scorer}</span>}
+            {scorer && (
+              <span className="ml-auto">
+                Scorer: {scorer} ({game.scorer_class ?? game.class})
+              </span>
+            )}
           </div>
         )}
         {game.label && (
